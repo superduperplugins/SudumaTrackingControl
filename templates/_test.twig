@@ -1,0 +1,27 @@
+{#
+  Tracking-Test (echter Live-Treffer): Website wählen → „Test starten" öffnet
+  die Startseite mit ?suduma_test=<token>. Der auf der Seite eingebaute Code
+  feuert seinen normalen Treffer; der Tracker-Hook lässt genau diesen einen
+  (per Token) trotz IP-/Dev-Ausschluss durch, das Plugin prüft per AJAX, ob er
+  ankam. Token läuft nach 5 Min ab. Kontext: testSites [{idsite,name}].
+#}
+<h3>{{ 'SudumaTrackingControl_TabTest'|translate }}</h3>
+<p class="suduma-tc-hint">{{ 'SudumaTrackingControl_TestHint'|translate }}</p>
+<p>
+    <label>{{ 'SudumaTrackingControl_ColSite'|translate }}:
+    <select id="suduma-tc-test-site">
+        {% for site in testSites %}<option value="{{ site.idsite }}">{{ site.name }} (#{{ site.idsite }})</option>{% endfor %}
+    </select></label>
+</p>
+<p class="suduma-tc-actions">
+    <button type="button" class="btn" id="suduma-tc-test-run"
+            data-start-url="index.php?module=SudumaTrackingControl&amp;action=startTest"
+            data-end-url="index.php?module=SudumaTrackingControl&amp;action=endTest"
+            data-check-url="index.php?module=SudumaTrackingControl&amp;action=checkTest"
+            data-running="{{ 'SudumaTrackingControl_TestRunning'|translate }}"
+            data-ok="{{ 'SudumaTrackingControl_TestOk'|translate }}"
+            data-fail="{{ 'SudumaTrackingControl_TestFail'|translate }}">{{ 'SudumaTrackingControl_BtnTestRun'|translate }}</button>
+    <span id="suduma-tc-test-result" class="suduma-tc-testresult"></span>
+</p>
+<p class="suduma-tc-hint">{{ 'SudumaTrackingControl_TestLinkHint'|translate }}</p>
+<p><input type="text" id="suduma-tc-test-url" class="suduma-tc-area suduma-tc-selectable" readonly value=""></p>

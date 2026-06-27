@@ -1,0 +1,14 @@
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# Build / dependency artifacts (Matomo Marketplace builds from tags)
+*.zip
+node_modules/
+vendor/

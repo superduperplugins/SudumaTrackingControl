@@ -1,0 +1,467 @@
+{#
+  Super Duper Tracking Control — Admin-Seite mit Tabs:
+  Umgebung · Ausschlüsse · Vorlagen · Bereinigung.
+#}
+{% extends 'admin.twig' %}
+
+{% block content %}
+<div class="suduma-tc">
+    <h2>{{ 'SudumaTrackingControl_PageTitle'|translate }}</h2>
+
+    {% if saved %}<div class="notification notification-success">{{ 'SudumaTrackingControl_Saved'|translate }}</div>{% endif %}
+
+    {% if not isSuper %}
+        {# Site-Admin (SudumaCore aktiv): nur die eigenen Websites, pro Website Modus + Ausschlüsse. #}
+        <p class="suduma-tc-hint">{{ 'SudumaTrackingControl_MySitesIntro'|translate }}</p>
+        {% for s in mySites %}
+            <div class="suduma-tc-section">
+                <h3>{{ s.name }} <span class="suduma-tc-muted">(#{{ s.idsite }})</span></h3>
+                <form method="post" action="index.php?module=SudumaTrackingControl&amp;action=saveSite">
+                    <input type="hidden" name="nonce" value="{{ nonce }}">
+                    <input type="hidden" name="idSite" value="{{ s.idsite }}">
+                    <p>
+                        <label>{{ 'SudumaTrackingControl_ColMode'|translate }}:
+                        <select name="mode">
+                            <option value="live"{% if s.mode != 'dev' %} selected{% endif %}>{{ 'SudumaTrackingControl_ModeLive'|translate }}</option>
+                            <option value="dev"{% if s.mode == 'dev' %} selected{% endif %}>{{ 'SudumaTrackingControl_ModeDev'|translate }}</option>
+                        </select></label>
+                    </p>
+                    <p><label>{{ 'SudumaTrackingControl_SectionExcludedIps'|translate }}<br>
+                        <textarea name="excludedIps" rows="3" class="suduma-tc-area">{{ s.ips|replace({',': "\n"}) }}</textarea></label></p>
+                    <p><label>{{ 'SudumaTrackingControl_SectionExcludedUserAgents'|translate }}<br>
+                        <textarea name="excludedUserAgents" rows="3" class="suduma-tc-area">{{ s.userAgents|replace({',': "\n"}) }}</textarea></label></p>
+                    <p><label>{{ 'SudumaTrackingControl_SectionExcludedQueryParams'|translate }}<br>
+                        <textarea name="excludedQueryParams" rows="3" class="suduma-tc-area">{{ s.queryParams|replace({',': "\n"}) }}</textarea></label></p>
+                    <p><button type="submit" class="btn">{{ 'SudumaTrackingControl_BtnSave'|translate }}</button></p>
+                </form>
+            </div>
+        {% else %}
+            <p class="suduma-tc-muted">{{ 'SudumaTrackingControl_NoSites'|translate }}</p>
+        {% endfor %}
+
+        <h3>{{ 'SudumaTrackingControl_OptOutTitle'|translate }}</h3>
+        <p class="suduma-tc-hint">{{ 'SudumaTrackingControl_OptOutHint'|translate }}</p>
+        <p><input type="text" class="suduma-tc-area suduma-tc-selectable" readonly value="{{ optOutUrl }}"></p>
+
+        <div class="suduma-tc-section">
+            {% include '@SudumaTrackingControl/_test.twig' %}
+        </div>
+    {% else %}
+    <p class="suduma-tc-hint">{{ 'SudumaTrackingControl_Intro'|translate }}</p>
+
+    {% if cleaned >= 0 %}<div class="notification notification-success">{{ 'SudumaTrackingControl_CleanupDone'|translate({'%s': cleaned}) }}</div>{% endif %}
+
+    <nav class="suduma-tc-tabnav">
+        <button type="button" class="btn suduma-tc-tabbtn" data-tab="env">{{ 'SudumaTrackingControl_TabEnv'|translate }}</button>
+        <button type="button" class="btn suduma-tc-tabbtn" data-tab="excl">{{ 'SudumaTrackingControl_TabExclusions'|translate }}</button>
+        <button type="button" class="btn suduma-tc-tabbtn" data-tab="profiles">{{ 'SudumaTrackingControl_TabProfiles'|translate }}</button>
+        <button type="button" class="btn suduma-tc-tabbtn" data-tab="cleanup">{{ 'SudumaTrackingControl_TabCleanup'|translate }}</button>
+        <button type="button" class="btn suduma-tc-tabbtn" data-tab="codes">{{ 'SudumaTrackingControl_TabCodes'|translate }}</button>
+        <button type="button" class="btn suduma-tc-tabbtn" data-tab="consentmode">{{ 'SudumaTrackingControl_TabConsentMode'|translate }}</button>
+        <button type="button" class="btn suduma-tc-tabbtn" data-tab="test">{{ 'SudumaTrackingControl_TabTest'|translate }}</button>
+    </nav>
+
+    {# ---------- Umgebung ---------- #}
+    <section class="suduma-tc-tab" data-tab="env">
+        <h3>{{ 'SudumaTrackingControl_TabEnv'|translate }}</h3>
+        <p class="suduma-tc-hint">{{ 'SudumaTrackingControl_EnvHint'|translate }}</p>
+        <form method="post" action="index.php?module=SudumaTrackingControl&amp;action=saveModes">
+            <input type="hidden" name="nonce" value="{{ nonce }}">
+            <table class="suduma-tc-table">
+                <thead><tr><th>{{ 'SudumaTrackingControl_ColSite'|translate }}</th><th>{{ 'SudumaTrackingControl_ColMode'|translate }}</th></tr></thead>
+                <tbody>
+                {% for site in sites %}
+                    <tr>
+                        <td>{{ site.name }} <span class="suduma-tc-muted">(#{{ site.idsite }})</span></td>
+                        <td>
+                            <select name="mode[{{ site.idsite }}]">
+                                <option value="live"{% if siteModes[site.idsite]|default('live') != 'dev' %} selected{% endif %}>{{ 'SudumaTrackingControl_ModeLive'|translate }}</option>
+                                <option value="dev"{% if siteModes[site.idsite]|default('live') == 'dev' %} selected{% endif %}>{{ 'SudumaTrackingControl_ModeDev'|translate }}</option>
+                            </select>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            <p><button type="submit" class="btn">{{ 'SudumaTrackingControl_BtnSave'|translate }}</button></p>
+        </form>
+
+        <h3>{{ 'SudumaTrackingControl_OptOutTitle'|translate }}</h3>
+        <p class="suduma-tc-hint">{{ 'SudumaTrackingControl_OptOutHint'|translate }}</p>
+        <p><input type="text" class="suduma-tc-area suduma-tc-selectable" readonly value="{{ optOutUrl }}"></p>
+    </section>
+
+    {# ---------- Ausschlüsse ---------- #}
+    <section class="suduma-tc-tab" data-tab="excl">
+        <form method="post" action="index.php?module=SudumaTrackingControl&amp;action=save">
+            <input type="hidden" name="nonce" value="{{ nonce }}">
+
+            <h3>{{ 'SudumaTrackingControl_SectionExcludedIps'|translate }}</h3>
+            <p class="suduma-tc-hint">{{ 'SudumaTrackingControl_HintExcludedIps'|translate }}</p>
+            <textarea id="suduma-tc-ips" name="excludedIps" rows="5" class="suduma-tc-area suduma-tc-grow">{{ excludedIps|replace({',': "\n"}) }}</textarea>
+            <p class="suduma-tc-actions">
+                {% if myIp %}<button type="button" class="btn suduma-tc-add" data-target="suduma-tc-ips" data-value="{{ myIp }}">{{ 'SudumaTrackingControl_BtnAddMyIp'|translate }} ({{ myIp }})</button>{% endif %}
+                <button type="button" class="btn suduma-tc-add" data-target="suduma-tc-ips" data-value="{{ privateRanges }}">{{ 'SudumaTrackingControl_BtnAddPrivateRanges'|translate }}</button>
+            </p>
+
+            <h3>{{ 'SudumaTrackingControl_SectionExcludedUserAgents'|translate }}</h3>
+            <p class="suduma-tc-hint">{{ 'SudumaTrackingControl_HintExcludedUserAgents'|translate }}</p>
+            <textarea id="suduma-tc-ua" name="excludedUserAgents" rows="4" class="suduma-tc-area suduma-tc-grow">{{ excludedUserAgents|replace({',': "\n"}) }}</textarea>
+            <p class="suduma-tc-actions">
+                <button type="button" class="btn suduma-tc-add" data-target="suduma-tc-ua" data-value="{{ botPreset }}">{{ 'SudumaTrackingControl_BtnAddBotPreset'|translate }}</button>
+            </p>
+
+            <h3>{{ 'SudumaTrackingControl_SectionExcludedQueryParams'|translate }}</h3>
+            <p class="suduma-tc-hint">{{ 'SudumaTrackingControl_HintExcludedQueryParams'|translate }}</p>
+            <textarea id="suduma-tc-qp" name="excludedQueryParams" rows="4" class="suduma-tc-area suduma-tc-grow">{{ excludedQueryParams|replace({',': "\n"}) }}</textarea>
+
+            <p><button type="submit" class="btn">{{ 'SudumaTrackingControl_BtnSave'|translate }}</button></p>
+        </form>
+
+        <h3>{{ 'SudumaTrackingControl_AnonTitle'|translate }}</h3>
+        <p class="suduma-tc-hint">{{ 'SudumaTrackingControl_AnonIntro'|translate }}</p>
+        <form method="post" action="index.php?module=SudumaTrackingControl&amp;action=saveAnonymization">
+            <input type="hidden" name="nonce" value="{{ nonce }}">
+            <p class="suduma-tc-builder-opts">
+                <label><input type="checkbox" name="anonEnabled" value="1"{% if anonEnabled %} checked{% endif %}> {{ 'SudumaTrackingControl_AnonEnable'|translate }}</label>
+            </p>
+            <p>
+                <label>{{ 'SudumaTrackingControl_AnonMaskLevel'|translate }}:
+                <select name="anonMask">
+                    <option value="1"{% if anonMask == 1 %} selected{% endif %}>1 (198.51.100.123 &rarr; 198.51.100.0)</option>
+                    <option value="2"{% if anonMask == 2 %} selected{% endif %}>2 (198.51.100.123 &rarr; 198.51.0.0)</option>
+                    <option value="3"{% if anonMask == 3 %} selected{% endif %}>3 (198.51.100.123 &rarr; 198.0.0.0)</option>
+                    <option value="4"{% if anonMask == 4 %} selected{% endif %}>4 (198.51.100.123 &rarr; 0.0.0.0)</option>
+                </select></label>
+            </p>
+            <p><button type="submit" class="btn">{{ 'SudumaTrackingControl_BtnSave'|translate }}</button></p>
+        </form>
+    </section>
+
+    {# ---------- Vorlagen ---------- #}
+    <section class="suduma-tc-tab" data-tab="profiles">
+        <h3>{{ 'SudumaTrackingControl_TabProfiles'|translate }}</h3>
+        <p class="suduma-tc-hint">{{ 'SudumaTrackingControl_ProfilesHint'|translate }}</p>
+
+        {% if profiles is not empty %}
+        <table class="suduma-tc-table">
+            <thead><tr><th>{{ 'SudumaTrackingControl_ColProfile'|translate }}</th><th></th></tr></thead>
+            <tbody>
+            {% for p in profiles %}
+                <tr>
+                    <td>{{ p.name }}</td>
+                    <td class="suduma-tc-actions">
+                        <form method="post" action="index.php?module=SudumaTrackingControl&amp;action=applyProfile">
+                            <input type="hidden" name="nonce" value="{{ nonce }}">
+                            <input type="hidden" name="profile_id" value="{{ p.idprofile }}">
+                            <button type="submit" class="btn">{{ 'SudumaTrackingControl_BtnApply'|translate }}</button>
+                        </form>
+                        <form method="post" action="index.php?module=SudumaTrackingControl&amp;action=deleteProfile">
+                            <input type="hidden" name="nonce" value="{{ nonce }}">
+                            <input type="hidden" name="profile_id" value="{{ p.idprofile }}">
+                            <button type="submit" class="btn suduma-tc-danger">{{ 'SudumaTrackingControl_BtnDelete'|translate }}</button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="suduma-tc-muted">{{ 'SudumaTrackingControl_ProfilesEmpty'|translate }}</p>
+        {% endif %}
+
+        <h3>{{ 'SudumaTrackingControl_NewProfile'|translate }}</h3>
+        <form method="post" action="index.php?module=SudumaTrackingControl&amp;action=saveProfile">
+            <input type="hidden" name="nonce" value="{{ nonce }}">
+            <p><label>{{ 'SudumaTrackingControl_ColProfile'|translate }}<br><input type="text" name="profile_name" class="suduma-tc-area" required></label></p>
+            <p><label>{{ 'SudumaTrackingControl_SectionExcludedIps'|translate }}<br><textarea name="profile_ips" rows="3" class="suduma-tc-area"></textarea></label></p>
+            <p><label>{{ 'SudumaTrackingControl_SectionExcludedUserAgents'|translate }}<br><textarea name="profile_userAgents" rows="3" class="suduma-tc-area"></textarea></label></p>
+            <p><label>{{ 'SudumaTrackingControl_SectionExcludedQueryParams'|translate }}<br><textarea name="profile_queryParams" rows="3" class="suduma-tc-area"></textarea></label></p>
+            <p><button type="submit" class="btn">{{ 'SudumaTrackingControl_BtnSaveProfile'|translate }}</button></p>
+        </form>
+    </section>
+
+    {# ---------- Bereinigung ---------- #}
+    <section class="suduma-tc-tab" data-tab="cleanup">
+        <h3>{{ 'SudumaTrackingControl_TabCleanup'|translate }}</h3>
+        <p class="suduma-tc-hint">{{ 'SudumaTrackingControl_CleanupHint'|translate }}</p>
+
+        {# Anklicken & löschen — der einfache Weg #}
+        <div class="suduma-tc-cleanbar">
+        <p>
+            <label>{{ 'SudumaTrackingControl_ColSite'|translate }}:
+            <select id="suduma-tc-clean-site">
+                {% for site in sites %}<option value="{{ site.idsite }}">{{ site.name }} (#{{ site.idsite }})</option>{% endfor %}
+            </select></label>
+        </p>
+        <p class="suduma-tc-muted suduma-tc-cleanfilter-label">{{ 'SudumaTrackingControl_CleanFilter'|translate }}:</p>
+        <div class="suduma-tc-cleanfilters">
+            <button type="button" class="btn suduma-tc-cleanfilter is-active" data-seg="pageUrl=@localhost">localhost</button>
+            <button type="button" class="btn suduma-tc-cleanfilter" data-seg="pageUrl=@file:/">{{ 'SudumaTrackingControl_FilterLocalFile'|translate }}</button>
+            <button type="button" class="btn suduma-tc-cleanfilter" data-seg="pageUrl=@suduma_test">{{ 'SudumaTrackingControl_FilterTestHits'|translate }}</button>
+            {% if myIp %}<button type="button" class="btn suduma-tc-cleanfilter" data-seg="visitIp=={{ myIp }}">{{ 'SudumaTrackingControl_FilterMyIp'|translate }} ({{ myIp }})</button>{% endif %}
+        </div>
+        <p class="suduma-tc-actions">
+            <label>{{ 'SudumaTrackingControl_DateRange'|translate }}:
+                <input type="date" id="suduma-tc-datefrom"> &ndash; <input type="date" id="suduma-tc-dateto"></label>
+            <button type="button" class="btn" id="suduma-tc-loadvisits" data-url="index.php?module=SudumaTrackingControl&amp;action=listVisits">{{ 'SudumaTrackingControl_BtnLoadVisits'|translate }}</button>
+            <span id="suduma-tc-visits-status" class="suduma-tc-muted"></span>
+        </p>
+        </div>
+
+        <div id="suduma-tc-visits"
+             data-h-when="{{ 'SudumaTrackingControl_ColWhen'|translate }}"
+             data-h-device="{{ 'SudumaTrackingControl_ColDevice'|translate }}"
+             data-h-url="{{ 'SudumaTrackingControl_ColUrl'|translate }}"
+             data-l-none="{{ 'SudumaTrackingControl_VisitsNone'|translate }}"
+             data-l-err="{{ 'SudumaTrackingControl_VisitsError'|translate }}"
+             data-l-loaded="{{ 'SudumaTrackingControl_VisitsLoaded'|translate }}"></div>
+
+        <form method="post" action="index.php?module=SudumaTrackingControl&amp;action=deleteSelected" id="suduma-tc-delselform" data-confirm="{{ 'SudumaTrackingControl_ConfirmDialog'|translate }}">
+            <input type="hidden" name="nonce" value="{{ nonce }}">
+            <input type="hidden" name="idSite" id="suduma-tc-delsel-site" value="">
+            <input type="hidden" name="idVisits" id="suduma-tc-delsel-ids" value="">
+            <div class="suduma-tc-dangerbox">
+                <strong>{{ 'SudumaTrackingControl_CleanupWarn'|translate }}</strong>
+                <div id="suduma-tc-delpreview" class="suduma-tc-delpreview" data-title="{{ 'SudumaTrackingControl_DeletePreviewTitle'|translate }}" data-more="{{ 'SudumaTrackingControl_DeletePreviewMore'|translate }}"></div>
+                <label class="suduma-tc-confirm"><input type="checkbox" name="confirm" value="1" required> {{ 'SudumaTrackingControl_CleanupConfirm'|translate }}</label>
+                <button type="submit" class="btn suduma-tc-danger" id="suduma-tc-delselbtn" disabled>{{ 'SudumaTrackingControl_BtnDeleteSelected'|translate }} (<span id="suduma-tc-selcount">0</span>)</button>
+            </div>
+        </form>
+
+        <details class="suduma-tc-advanced">
+            <summary>{{ 'SudumaTrackingControl_AdvancedSegment'|translate }}</summary>
+        <form method="post" action="index.php?module=SudumaTrackingControl&amp;action=runCleanup" id="suduma-tc-cleanupform" data-confirm="{{ 'SudumaTrackingControl_ConfirmDialog'|translate }}">
+            <input type="hidden" name="nonce" value="{{ nonce }}">
+            <p>
+                <label>{{ 'SudumaTrackingControl_ColSite'|translate }}<br>
+                <select name="idSite" id="suduma-tc-cleanup-site">
+                    {% for site in sites %}<option value="{{ site.idsite }}">{{ site.name }} (#{{ site.idsite }})</option>{% endfor %}
+                </select></label>
+            </p>
+            <p>
+                <label>{{ 'SudumaTrackingControl_Segment'|translate }}<br>
+                <textarea name="segment" id="suduma-tc-segment" rows="2" class="suduma-tc-area" placeholder="visitIp==1.2.3.4"></textarea></label>
+            </p>
+            <p class="suduma-tc-actions">
+                <button type="button" class="btn" id="suduma-tc-fromips">{{ 'SudumaTrackingControl_BtnSegmentFromIps'|translate }}</button>
+                <button type="button" class="btn" id="suduma-tc-preview" data-url="index.php?module=SudumaTrackingControl&amp;action=previewCleanup">{{ 'SudumaTrackingControl_BtnPreview'|translate }}</button>
+                <span id="suduma-tc-preview-result" class="suduma-tc-muted"></span>
+            </p>
+            <div class="suduma-tc-dangerbox">
+                <strong>{{ 'SudumaTrackingControl_CleanupWarn'|translate }}</strong>
+                <label class="suduma-tc-confirm"><input type="checkbox" name="confirm" value="1" required> {{ 'SudumaTrackingControl_CleanupConfirm'|translate }}</label>
+                <button type="submit" class="btn suduma-tc-danger">{{ 'SudumaTrackingControl_BtnRunCleanup'|translate }}</button>
+            </div>
+        </form>
+        </details>
+
+        <h3>{{ 'SudumaTrackingControl_AuditTitle'|translate }}</h3>
+        {% if audit is not empty %}
+        <table class="suduma-tc-table">
+            <thead><tr><th>{{ 'SudumaTrackingControl_ColWhen'|translate }}</th><th>{{ 'SudumaTrackingControl_ColUser'|translate }}</th><th>{{ 'SudumaTrackingControl_ColAction'|translate }}</th></tr></thead>
+            <tbody>
+            {% for a in audit %}<tr><td>{{ a.created }}</td><td>{{ a.login }}</td><td>{{ a.details }}</td></tr>{% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="suduma-tc-muted">{{ 'SudumaTrackingControl_AuditEmpty'|translate }}</p>
+        {% endif %}
+    </section>
+
+    {# ---------- Tracking-Codes ---------- #}
+    <section class="suduma-tc-tab" data-tab="codes">
+        <h3>{{ 'SudumaTrackingControl_TabCodes'|translate }}</h3>
+        <p class="suduma-tc-hint">{{ 'SudumaTrackingControl_CodesIntro'|translate }}</p>
+        <p>
+            <label>{{ 'SudumaTrackingControl_ColSite'|translate }}:
+            <select id="suduma-tc-code-site">
+                {% for site in sites %}<option value="{{ site.idsite }}">{{ site.name }} (#{{ site.idsite }})</option>{% endfor %}
+            </select></label>
+        </p>
+
+        <div class="suduma-tc-section">
+            <h4>{{ 'SudumaTrackingControl_CodeBuilder'|translate }}</h4>
+            <p class="suduma-tc-builder-opts">
+                <label><input type="checkbox" class="suduma-tc-opt" data-opt="cookies"{% if trackingOptions.cookies %} checked{% endif %}> {{ 'SudumaTrackingControl_CodeCookieless'|translate }}</label>
+                <label><input type="checkbox" class="suduma-tc-opt" data-opt="dnt"{% if trackingOptions.dnt %} checked{% endif %}> {{ 'SudumaTrackingControl_CodeDnt'|translate }}</label>
+                <label><input type="checkbox" class="suduma-tc-opt" data-opt="consent"{% if trackingOptions.consent %} checked{% endif %}> {{ 'SudumaTrackingControl_CodeConsent'|translate }}</label>
+            </p>
+            <textarea id="code-builder" class="suduma-tc-area" rows="15" readonly data-matomo-url="{{ matomoUrl }}"></textarea>
+            <p class="suduma-tc-actions">
+                <button type="button" class="btn suduma-tc-copy" data-target="code-builder" data-copied="{{ 'SudumaTrackingControl_Copied'|translate }}">{{ 'SudumaTrackingControl_BtnCopy'|translate }}</button>
+                <button type="button" class="btn suduma-tc-savebuilder" data-url="index.php?module=SudumaTrackingControl&amp;action=saveBuilder" data-nonce="{{ nonce }}" data-saved="{{ 'SudumaTrackingControl_SelectionSaved'|translate }}">{{ 'SudumaTrackingControl_BtnSaveSelection'|translate }}</button>
+                <span id="suduma-tc-builder-saved" class="suduma-tc-muted"></span>
+            </p>
+        </div>
+
+        <div class="suduma-tc-section">
+            <h4>{{ 'SudumaTrackingControl_CodeStandard'|translate }}</h4>
+            <textarea class="suduma-tc-area suduma-tc-codebox" id="code-standard" rows="12" readonly>&lt;!-- Matomo --&gt;
+&lt;script&gt;
+  var _paq = window._paq = window._paq || [];
+  _paq.push(['trackPageView']);
+  _paq.push(['enableLinkTracking']);
+  (function() {
+    var u="{{ matomoUrl }}";
+    _paq.push(['setTrackerUrl', u+'matomo.php']);
+    _paq.push(['setSiteId', '__IDSITE__']);
+    var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
+    g.async=true; g.src=u+'matomo.js'; s.parentNode.insertBefore(g,s);
+  })();
+&lt;/script&gt;
+&lt;!-- End Matomo Code --&gt;</textarea>
+            <p><button type="button" class="btn suduma-tc-copy" data-target="code-standard" data-copied="{{ 'SudumaTrackingControl_Copied'|translate }}">{{ 'SudumaTrackingControl_BtnCopy'|translate }}</button></p>
+        </div>
+
+        <div class="suduma-tc-section">
+            <h4>{{ 'SudumaTrackingControl_CodeCookieless'|translate }}</h4>
+            <textarea class="suduma-tc-area suduma-tc-codebox" id="code-cookieless" rows="13" readonly>&lt;!-- Matomo (ohne Cookies) --&gt;
+&lt;script&gt;
+  var _paq = window._paq = window._paq || [];
+  _paq.push(['disableCookies']);
+  _paq.push(['trackPageView']);
+  _paq.push(['enableLinkTracking']);
+  (function() {
+    var u="{{ matomoUrl }}";
+    _paq.push(['setTrackerUrl', u+'matomo.php']);
+    _paq.push(['setSiteId', '__IDSITE__']);
+    var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
+    g.async=true; g.src=u+'matomo.js'; s.parentNode.insertBefore(g,s);
+  })();
+&lt;/script&gt;</textarea>
+            <p><button type="button" class="btn suduma-tc-copy" data-target="code-cookieless" data-copied="{{ 'SudumaTrackingControl_Copied'|translate }}">{{ 'SudumaTrackingControl_BtnCopy'|translate }}</button></p>
+        </div>
+
+        <div class="suduma-tc-section">
+            <h4>{{ 'SudumaTrackingControl_CodeConsent'|translate }}</h4>
+            <textarea class="suduma-tc-area suduma-tc-codebox" id="code-consent" rows="14" readonly>&lt;!-- Matomo (Einwilligung erforderlich / DSGVO) --&gt;
+&lt;script&gt;
+  var _paq = window._paq = window._paq || [];
+  _paq.push(['requireConsent']);
+  _paq.push(['trackPageView']);
+  _paq.push(['enableLinkTracking']);
+  (function() {
+    var u="{{ matomoUrl }}";
+    _paq.push(['setTrackerUrl', u+'matomo.php']);
+    _paq.push(['setSiteId', '__IDSITE__']);
+    var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
+    g.async=true; g.src=u+'matomo.js'; s.parentNode.insertBefore(g,s);
+  })();
+&lt;/script&gt;
+&lt;!-- Nach Klick auf "Zustimmen": _paq.push(['setConsentGiven']); --&gt;</textarea>
+            <p><button type="button" class="btn suduma-tc-copy" data-target="code-consent" data-copied="{{ 'SudumaTrackingControl_Copied'|translate }}">{{ 'SudumaTrackingControl_BtnCopy'|translate }}</button></p>
+        </div>
+
+        <div class="suduma-tc-section">
+            <h4>{{ 'SudumaTrackingControl_ConsentBannerTitle'|translate }}</h4>
+            <p class="suduma-tc-hint">{{ 'SudumaTrackingControl_ConsentBannerHint'|translate }}</p>
+
+            {# Texte — frei anpassbar (z. B. für länderspezifische Formulierungen). #}
+            <h5 class="suduma-tc-subhead">{{ 'SudumaTrackingControl_CbTextsTitle'|translate }}</h5>
+            <div class="suduma-tc-cbtexts">
+                <label class="suduma-tc-cbfield suduma-tc-cbfield--wide">
+                    <span>{{ 'SudumaTrackingControl_LblMessage'|translate }}</span>
+                    <textarea class="suduma-tc-ct" data-ct="text" rows="2">{{ 'SudumaTrackingControl_ConsentText'|translate }}</textarea>
+                </label>
+                <div class="suduma-tc-cbgrid">
+                    <label class="suduma-tc-cbfield"><span>{{ 'SudumaTrackingControl_GrpAccept'|translate }}</span><input type="text" class="suduma-tc-ct" data-ct="accept" value="{{ 'SudumaTrackingControl_ConsentAccept'|translate }}"></label>
+                    <label class="suduma-tc-cbfield"><span>{{ 'SudumaTrackingControl_GrpDecline'|translate }}</span><input type="text" class="suduma-tc-ct" data-ct="decline" value="{{ 'SudumaTrackingControl_ConsentDecline'|translate }}"></label>
+                    <label class="suduma-tc-cbfield"><span>{{ 'SudumaTrackingControl_ConsentSettings'|translate }}</span><input type="text" class="suduma-tc-ct" data-ct="settings" value="{{ 'SudumaTrackingControl_ConsentSettings'|translate }}"></label>
+                    <label class="suduma-tc-cbfield"><span>{{ 'SudumaTrackingControl_LblInfoLabel'|translate }}</span><input type="text" class="suduma-tc-ct" data-ct="infoLabel" value="{{ 'SudumaTrackingControl_ConsentMore'|translate }}"></label>
+                    <label class="suduma-tc-cbfield suduma-tc-cbfield--wide"><span>{{ 'SudumaTrackingControl_LblInfoUrl'|translate }}</span><input type="url" class="suduma-tc-ct" data-ct="infoUrl" value="" placeholder="https://…"></label>
+                </div>
+            </div>
+
+            {# Farben — drei gleich grosse Bereiche nebeneinander. #}
+            <h5 class="suduma-tc-subhead">{{ 'SudumaTrackingControl_CbColorsTitle'|translate }}</h5>
+            <div class="suduma-tc-colors">
+                <div class="suduma-tc-colgroup">
+                    <strong>{{ 'SudumaTrackingControl_GrpBanner'|translate }}</strong>
+                    <label><span>{{ 'SudumaTrackingControl_LblBg'|translate }}</span><input type="color" class="suduma-tc-cc" data-cc="bg" value="#1f2d3d"><input type="text" class="suduma-tc-cc-hex" data-cc="bg" value="#1f2d3d"></label>
+                    <label><span>{{ 'SudumaTrackingControl_LblText'|translate }}</span><input type="color" class="suduma-tc-cc" data-cc="text" value="#ffffff"><input type="text" class="suduma-tc-cc-hex" data-cc="text" value="#ffffff"></label>
+                </div>
+                <div class="suduma-tc-colgroup">
+                    <strong>{{ 'SudumaTrackingControl_GrpAccept'|translate }}</strong>
+                    <label><span>{{ 'SudumaTrackingControl_LblBg'|translate }}</span><input type="color" class="suduma-tc-cc" data-cc="accBg" value="#0082d4"><input type="text" class="suduma-tc-cc-hex" data-cc="accBg" value="#0082d4"></label>
+                    <label><span>{{ 'SudumaTrackingControl_LblHover'|translate }}</span><input type="color" class="suduma-tc-cc" data-cc="accHover" value="#0069ab"><input type="text" class="suduma-tc-cc-hex" data-cc="accHover" value="#0069ab"></label>
+                    <label><span>{{ 'SudumaTrackingControl_LblText'|translate }}</span><input type="color" class="suduma-tc-cc" data-cc="accText" value="#ffffff"><input type="text" class="suduma-tc-cc-hex" data-cc="accText" value="#ffffff"></label>
+                    <label><span>{{ 'SudumaTrackingControl_LblTextHover'|translate }}</span><input type="color" class="suduma-tc-cc" data-cc="accTextH" value="#ffffff"><input type="text" class="suduma-tc-cc-hex" data-cc="accTextH" value="#ffffff"></label>
+                </div>
+                <div class="suduma-tc-colgroup">
+                    <strong>{{ 'SudumaTrackingControl_GrpDecline'|translate }}</strong>
+                    <label><span>{{ 'SudumaTrackingControl_LblBg'|translate }}</span><input type="color" class="suduma-tc-cc" data-cc="decBg" value="#1f2d3d"><input type="text" class="suduma-tc-cc-hex" data-cc="decBg" value="#1f2d3d"></label>
+                    <label><span>{{ 'SudumaTrackingControl_LblHover'|translate }}</span><input type="color" class="suduma-tc-cc" data-cc="decHover" value="#34465a"><input type="text" class="suduma-tc-cc-hex" data-cc="decHover" value="#34465a"></label>
+                    <label><span>{{ 'SudumaTrackingControl_LblBorder'|translate }}</span><input type="color" class="suduma-tc-cc" data-cc="border" value="#ffffff"><input type="text" class="suduma-tc-cc-hex" data-cc="border" value="#ffffff"></label>
+                    <label><span>{{ 'SudumaTrackingControl_LblText'|translate }}</span><input type="color" class="suduma-tc-cc" data-cc="decText" value="#ffffff"><input type="text" class="suduma-tc-cc-hex" data-cc="decText" value="#ffffff"></label>
+                    <label><span>{{ 'SudumaTrackingControl_LblTextHover'|translate }}</span><input type="color" class="suduma-tc-cc" data-cc="decTextH" value="#ffffff"><input type="text" class="suduma-tc-cc-hex" data-cc="decTextH" value="#ffffff"></label>
+                </div>
+            </div>
+
+            <p class="suduma-tc-prevlabel">{{ 'SudumaTrackingControl_BannerPreview'|translate }}</p>
+            <div class="suduma-tc-bannerprev" id="sd-bannerprev"></div>
+            <textarea class="suduma-tc-area" id="code-consentbanner" rows="26" readonly></textarea>
+            <p><button type="button" class="btn suduma-tc-copy" data-target="code-consentbanner" data-copied="{{ 'SudumaTrackingControl_Copied'|translate }}">{{ 'SudumaTrackingControl_BtnCopy'|translate }}</button></p>
+        </div>
+
+        <div class="suduma-tc-section">
+            <h4>{{ 'SudumaTrackingControl_CodeDnt'|translate }}</h4>
+            <textarea class="suduma-tc-area suduma-tc-codebox" id="code-dnt" rows="13" readonly>&lt;!-- Matomo (Do Not Track respektieren) --&gt;
+&lt;script&gt;
+  var _paq = window._paq = window._paq || [];
+  _paq.push(['setDoNotTrack', true]);
+  _paq.push(['trackPageView']);
+  _paq.push(['enableLinkTracking']);
+  (function() {
+    var u="{{ matomoUrl }}";
+    _paq.push(['setTrackerUrl', u+'matomo.php']);
+    _paq.push(['setSiteId', '__IDSITE__']);
+    var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
+    g.async=true; g.src=u+'matomo.js'; s.parentNode.insertBefore(g,s);
+  })();
+&lt;/script&gt;</textarea>
+            <p><button type="button" class="btn suduma-tc-copy" data-target="code-dnt" data-copied="{{ 'SudumaTrackingControl_Copied'|translate }}">{{ 'SudumaTrackingControl_BtnCopy'|translate }}</button></p>
+        </div>
+
+        <div class="suduma-tc-section">
+            <h4>{{ 'SudumaTrackingControl_CodeOptout'|translate }}</h4>
+            <textarea class="suduma-tc-area suduma-tc-codebox" id="code-optout" rows="3" readonly>&lt;button type="button" onclick="window._paq=window._paq||[];_paq.push(['optUserOut']);alert('Tracking deaktiviert.');"&gt;Tracking deaktivieren&lt;/button&gt;
+&lt;button type="button" onclick="window._paq=window._paq||[];_paq.push(['forgetUserOptOut']);alert('Tracking aktiviert.');"&gt;Tracking aktivieren&lt;/button&gt;</textarea>
+            <p><button type="button" class="btn suduma-tc-copy" data-target="code-optout" data-copied="{{ 'SudumaTrackingControl_Copied'|translate }}">{{ 'SudumaTrackingControl_BtnCopy'|translate }}</button></p>
+        </div>
+
+        <div class="suduma-tc-section">
+            <h4>{{ 'SudumaTrackingControl_CodeGlobalSwitch'|translate }}</h4>
+            <textarea class="suduma-tc-area suduma-tc-codebox" id="code-global" rows="5" readonly>&lt;!-- Globaler Schalter: andere Plugins koennen diese Funktionen aufrufen --&gt;
+&lt;script&gt;
+  window.disableMatomoTracking = function(){ window._paq=window._paq||[]; _paq.push(['optUserOut']); };
+  window.enableMatomoTracking  = function(){ window._paq=window._paq||[]; _paq.push(['forgetUserOptOut']); };
+&lt;/script&gt;</textarea>
+            <p><button type="button" class="btn suduma-tc-copy" data-target="code-global" data-copied="{{ 'SudumaTrackingControl_Copied'|translate }}">{{ 'SudumaTrackingControl_BtnCopy'|translate }}</button></p>
+        </div>
+    </section>
+
+    {# ---------- Consent-Mode (Datenschutz-Text aus den Einstellungen) ---------- #}
+    <section class="suduma-tc-tab" data-tab="consentmode">
+        <h3>{{ 'SudumaTrackingControl_TabConsentMode'|translate }}</h3>
+        <p class="suduma-tc-hint">{{ 'SudumaTrackingControl_ConsentModeHint'|translate }}</p>
+        <p class="suduma-tc-builder-opts">
+            <label>{{ 'SudumaTrackingControl_ConsentModeHosting'|translate }}:
+            <select id="suduma-tc-hosting">
+                <option value="neutral">{{ 'SudumaTrackingControl_HostingNeutral'|translate }}</option>
+                <option value="self">{{ 'SudumaTrackingControl_HostingSelf'|translate }}</option>
+                <option value="cloud">{{ 'SudumaTrackingControl_HostingCloud'|translate }}</option>
+            </select></label>
+        </p>
+        <div id="suduma-tc-consentinfo" data-anon="{{ anonEnabled ? 1 : 0 }}" data-mask="{{ anonMask }}"></div>
+        <textarea class="suduma-tc-area suduma-tc-grow" id="code-consentinfo" rows="14" readonly></textarea>
+        <p><button type="button" class="btn suduma-tc-copy" data-target="code-consentinfo" data-copied="{{ 'SudumaTrackingControl_Copied'|translate }}">{{ 'SudumaTrackingControl_BtnCopy'|translate }}</button></p>
+    </section>
+
+    {# ---------- Tracking-Test ---------- #}
+    <section class="suduma-tc-tab" data-tab="test">
+        {% include '@SudumaTrackingControl/_test.twig' %}
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
