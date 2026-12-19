@@ -23,6 +23,7 @@ use Piwik\Plugins\Live\API as LiveAPI;
 use Piwik\Plugins\PrivacyManager\Config as PrivacyConfig;
 use Piwik\Plugins\PrivacyManager\Model\DataSubjects;
 use Piwik\Plugins\SitesManager\API as SitesManagerAPI;
+use Piwik\Plugins\SitesManager\SitesManager;
 use Piwik\Plugins\VisitsSummary\API as VisitsSummaryAPI;
 use Piwik\SettingsPiwik;
 use Piwik\Tracker\Cache as TrackerCache;
@@ -103,7 +104,7 @@ class Controller extends ControllerAdmin
             $sm = SitesManagerAPI::getInstance();
             $sm->setGlobalExcludedIps($this->cleanList(Common::getRequestVar('excludedIps', '', 'string')));
             $sm->setGlobalExcludedUserAgents($this->cleanList(Common::getRequestVar('excludedUserAgents', '', 'string')));
-            $sm->setGlobalExcludedQueryParameters($this->cleanList(Common::getRequestVar('excludedQueryParams', '', 'string')));
+            $this->setGlobalQueryParams($sm, $this->cleanList(Common::getRequestVar('excludedQueryParams', '', 'string')));
             // Tracker-Cache frischen → geänderte/gelöschte Ausschlüsse wirken sofort
             // (ohne manuelles core:clear-caches).
             TrackerCache::deleteTrackerCache();
@@ -240,7 +241,7 @@ class Controller extends ControllerAdmin
                 $sm    = SitesManagerAPI::getInstance();
                 $sm->setGlobalExcludedIps($this->mergeList((string) $sm->getExcludedIpsGlobal(), (string) ($rules['ips'] ?? '')));
                 $sm->setGlobalExcludedUserAgents($this->mergeList((string) $sm->getExcludedUserAgentsGlobal(), (string) ($rules['userAgents'] ?? '')));
-                $sm->setGlobalExcludedQueryParameters($this->mergeList((string) $sm->getExcludedQueryParametersGlobal(), (string) ($rules['queryParams'] ?? '')));
+                $this->setGlobalQueryParams($sm, $this->mergeList((string) $sm->getExcludedQueryParametersGlobal(), (string) ($rules['queryParams'] ?? '')));
                 TrackerCache::deleteTrackerCache();
                 Storage::addAudit(Piwik::getCurrentUserLogin(), 'apply', 'Vorlage angewendet: ' . (string) $profile['name']);
             }
@@ -980,6 +981,31 @@ class Controller extends ControllerAdmin
         $parts = array_filter(array_map('trim', $parts), static fn ($v) => $v !== '');
 
         return implode(',', array_values(array_unique($parts)));
+    }
+
+    /**
+     * Globale URL-Parameter-Ausschlüsse setzen (Matomo 6).
+     *
+     * Matomo 6 hat `setGlobalExcludedQueryParameters()` entfernt; Ersatz ist
+     * `setGlobalQueryParamExclusion($typ, $liste)` mit Ausschlusstyp. Regeln:
+     * - Liste unverändert gegenüber dem aktuellen Stand -> nichts anfassen
+     *   (sonst würde z. B. der Typ „Matomo-Empfehlung PII" ungewollt zu „custom").
+     * - Liste leer  -> Typ `common_session_parameters` (Matomo-Standard).
+     * - sonst       -> Typ `custom` mit genau dieser Liste.
+     */
+    private function setGlobalQueryParams(SitesManagerAPI $sm, string $list): void
+    {
+        $current = $this->cleanList((string) $sm->getExcludedQueryParametersGlobal());
+        if ($list === $current) {
+            return;
+        }
+
+        if ($list === '') {
+            $sm->setGlobalQueryParamExclusion(SitesManager::URL_PARAM_EXCLUSION_TYPE_NAME_COMMON_SESSION_PARAMETERS);
+            return;
+        }
+
+        $sm->setGlobalQueryParamExclusion(SitesManager::URL_PARAM_EXCLUSION_TYPE_NAME_CUSTOM, $list);
     }
 
     /** Führt zwei kommagetrennte Listen ohne Dubletten zusammen. */
