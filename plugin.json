@@ -1,9 +1,9 @@
 {
     "name": "SudumaTrackingControl",
-    "description": "Tracking-Ausschluesse, Dev/Live-Modus, Vorlagen und rueckwirkende Bereinigung zentral. Teil der Super Duper Marketing Suite, laeuft eigenstaendig.",
-    "version": "0.3.0",
-    "keywords": ["super duper", "tracking", "exclude", "privacy"],
-    "license": "GPL-3.0-or-later",
+    "description": "Manage tracking exclusions, dev/live mode per site, reusable rule templates, retroactive cleanup of unwanted visits and ready-to-use tracking codes.",
+    "version": "0.3.1",
+    "keywords": ["super-duper", "tracking", "exclude", "exclusions", "privacy", "consent", "cleanup"],
+    "license": "GPL-3.0+",
     "homepage": "https://superduperplugins.ch",
     "authors": [
         {
@@ -11,6 +11,10 @@
             "homepage": "https://superduperplugins.ch"
         }
     ],
+    "support": {
+        "issues": "https://github.com/superduperplugins/SudumaTrackingControl/issues",
+        "source": "https://github.com/superduperplugins/SudumaTrackingControl"
+    },
     "require": {
         "matomo": ">=6.0.0-b1,<7.0.0-b1",
         "php": ">=8.1.0"
